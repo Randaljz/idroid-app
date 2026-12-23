@@ -45,7 +45,7 @@ final class InstalledApps {
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 StringBuilder body = new StringBuilder();
-                if (apps.isEmpty()) body.append(activity.getString(R.string.ipa_installed_empty));
+                if (apps.isEmpty()) body.append(activity.getString(R.string.ipa_apps_empty));
                 for (App app : apps) {
                     if (body.length() > 0) body.append("\n\n");
                     body.append(app.name);
@@ -53,7 +53,7 @@ final class InstalledApps {
                     if (!app.bundleId.isEmpty()) body.append("\n").append(app.bundleId);
                 }
                 new AlertDialog.Builder(activity)
-                        .setTitle(R.string.ipa_installed)
+                        .setTitle(R.string.ipa_apps)
                         .setMessage(body.toString())
                         .setPositiveButton(android.R.string.ok, null)
                         .show();

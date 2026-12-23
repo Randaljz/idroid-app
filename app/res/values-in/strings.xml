@@ -149,9 +149,9 @@
     <string name="notification_channel">Unduhan firmware</string>
     <string name="notification_title">Mengunduh firmware iOS</string>
     <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
-    <string name="ipa_installed">Aplikasi terpasang</string>
-    <string name="ipa_installed_detail">Aplikasi yang terpasang di iOS dari file IPA lokal</string>
-    <string name="ipa_installed_empty">Belum ada aplikasi terpasang dari file IPA.</string>
+    <string name="ipa_apps">Aplikasi terpasang</string>
+    <string name="ipa_apps_detail">Aplikasi yang terpasang di iOS dari file IPA lokal</string>
+    <string name="ipa_apps_empty">Belum ada aplikasi terpasang dari file IPA.</string>
     <string name="ipa_pick">Instal IPA</string>
     <string name="ipa_pick_detail">Pilih file .ipa atau .tipa lokal untuk diinstal di %1$s</string>
     <string name="share_install">iDroid Assistant</string>

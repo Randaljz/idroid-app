@@ -148,9 +148,9 @@
     <string name="notification_channel">Firmware download</string>
     <string name="notification_title">Downloading the iOS firmware</string>
     <!-- Installing an IPA file shared to iDroid or opened with it (InstallActivity, Installer). -->
-    <string name="ipa_installed">Installed apps</string>
-    <string name="ipa_installed_detail">Apps installed in iOS from local IPA files</string>
-    <string name="ipa_installed_empty">No apps installed from IPA files yet.</string>
+    <string name="ipa_apps">Installed apps</string>
+    <string name="ipa_apps_detail">Apps installed in iOS from local IPA files</string>
+    <string name="ipa_apps_empty">No apps installed from IPA files yet.</string>
     <string name="ipa_pick">Install IPA</string>
     <string name="ipa_pick_detail">Choose a local .ipa or .tipa file to install in %1$s</string>
     <string name="share_install">iDroid Assistant</string>

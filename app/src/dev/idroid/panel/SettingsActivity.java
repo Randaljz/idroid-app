@@ -1781,7 +1781,7 @@ public final class SettingsActivity extends Activity {
                 v -> InstallActivity.pick(this));
         row(g, getString(R.string.ipa_history), getString(R.string.ipa_history_detail),
                 v -> { Installer.recover(this); InstallHistory.show(this); });
-        row(g, getString(R.string.ipa_installed), getString(R.string.ipa_installed_detail),
+        row(g, getString(R.string.ipa_apps), getString(R.string.ipa_apps_detail),
                 v -> InstalledApps.show(this));
         row(g, getString(R.string.share_install), getString(current == Device.PAD ? R.string.share_detail_pad : R.string.share_detail),
                 v -> Installer.manageHelper(this, current));
