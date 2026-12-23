@@ -61,6 +61,17 @@ func (r *httpRangeReaderAt) Size() int64 { return r.size }
 // FetchedBytes is how many body bytes have been downloaded so far.
 func (r *httpRangeReaderAt) FetchedBytes() int64 { return r.fetched.Load() }
 
+// Blocks reports fetched block index -> byte size, for the debug trace.
+func (r *httpRangeReaderAt) Blocks() map[int64]int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make(map[int64]int64, len(r.blocks))
+	for idx, b := range r.blocks {
+		out[idx] = int64(len(b))
+	}
+	return out
+}
+
 // fetch downloads bytes [start, end] inclusive and returns them with the
 // resource's total size from Content-Range.
 func (r *httpRangeReaderAt) fetch(ctx context.Context, start, end int64) ([]byte, int64, error) {

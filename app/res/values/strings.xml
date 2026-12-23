@@ -444,4 +444,8 @@
     <string name="settings_priv_status_shizuku_root">Active (Shizuku Root)</string>
     <string name="settings_priv_status_shizuku_adb">Active (Shizuku ADB)</string>
     <string name="settings_priv_status_waiting">%1$s · Tap to connect or change mode</string>
+    <string name="trace_title">Debug trace</string>
+    <string name="trace_detail">Segments, files, daemons, frameworks and API surface as JSON</string>
+    <string name="trace_empty">No trace yet. Prepare app-only mode first.</string>
+    <string name="trace_share">Share JSON</string>
 </resources>

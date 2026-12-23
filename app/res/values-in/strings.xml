@@ -435,4 +435,8 @@
     <string name="settings_priv_status_shizuku_root">Aktif (Shizuku Root)</string>
     <string name="settings_priv_status_shizuku_adb">Aktif (Shizuku ADB)</string>
     <string name="settings_priv_status_waiting">%1$s · Ketuk untuk menghubungkan atau mengubah mode</string>
+    <string name="trace_title">Debug trace</string>
+    <string name="trace_detail">Segmen, file, daemon, framework dan permukaan API sebagai JSON</string>
+    <string name="trace_empty">Belum ada trace. Siapkan mode app-only dulu.</string>
+    <string name="trace_share">Bagikan JSON</string>
 </resources>

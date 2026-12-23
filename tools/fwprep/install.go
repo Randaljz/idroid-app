@@ -194,6 +194,7 @@ func install(args []string) error {
 	keepDaemons := fl.String("keep-daemons", "", "app-only: extra launchd labels to keep, comma-separated")
 	rangeURL := fl.String("range-url", "", "read the IPSW at this URL through HTTP Range requests, downloading only touched segments")
 	identity := fl.String("identity", "", "identity profile to write (iPhone19,7: iPhone 18 Pro Max)")
+	traceReport := fl.String("trace-report", "", "write ina-trace/1 debug JSON here (docs/TRACE-FORMAT.md)")
 	fl.Parse(args)
 	if *firmware == "" || *root == "" || *ikernel == "" {
 		usage()
@@ -218,9 +219,23 @@ func install(args []string) error {
 	if *keepDaemons != "" {
 		extraDaemons = strings.Split(*keepDaemons, ",")
 	}
+	var rangeReader *httpRangeReaderAt
+	tr := newTracer()
+	if *traceReport != "" {
+		defer func() {
+			if rangeReader != nil {
+				for idx, size := range rangeReader.Blocks() {
+					tr.segment(idx*rangeBlockSize, size)
+				}
+			}
+			for label := range appOnlyKeepLabels(extraDaemons) {
+				tr.daemon(label)
+			}
+			_ = tr.write(*traceReport, "idroid-app-fwprep")
+		}()
+	}
 	img := func(name string) string { return filepath.Join(*firmware, name) }
 	open := func(name string) (*image, error) { return openImage(img(name)) }
-	var rangeReader *httpRangeReaderAt
 	// Where the registry step reads the device tree, which an OTA is unpacked with.
 	treePath := img(fw.deviceTree)
 	if *rangeURL != "" {
@@ -314,6 +329,22 @@ func install(args []string) error {
 		opts := installOptions(*root, true, systemCache)
 		if *appOnly {
 			opts.filter = appOnlyEntries(opts.filter, allow)
+		}
+		if *traceReport != "" {
+			base := opts.filter
+			opts.filter = func(dir string, entries []apfs.Entry) []apfs.Entry {
+				if base != nil {
+					entries = base(dir, entries)
+				}
+				for _, e := range entries {
+					rel := e.Name
+					if dir != "" {
+						rel = dir + "/" + e.Name
+					}
+					tr.file(rel)
+				}
+				return entries
+			}
 		}
 		err = extract(im, "", *root, opts, progressBytes)
 	}
