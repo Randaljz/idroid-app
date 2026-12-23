@@ -1152,6 +1152,17 @@ func jobCmd(args []string) (result error) {
 	if err := saveCPUOverlay(filepath.Join(*root, "private/preboot/Cryptexes/OS", iosCacheDir)); err != nil {
 		return err
 	}
+	// An app-only root keeps only its core daemons: the ordinary prune above
+	// rebuilt the cache from .orig, so re-apply the app-only prune last.
+	if marker, err := os.ReadFile(filepath.Join(*root, "System/Library/xpc/.launchd.apponly")); err == nil {
+		var extra []string
+		if s := strings.TrimSpace(string(marker)); s != "" {
+			extra = strings.Split(s, ",")
+		}
+		if err := pruneLaunchdCacheAppOnly(*root, extra); err != nil {
+			return err
+		}
+	}
 	// The app runs this before every boot.
 	clearSetAside(*root)
 	// Last: a failure here must not hold the other jobs back.
