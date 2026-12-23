@@ -26,6 +26,7 @@ var panels = map[string][3]int{
 	"Watch7,2": {396, 484, 326}, "Watch7,4": {396, 484, 326}, // Series 9, 45 mm
 	"Watch7,5":       {410, 502, 338},   // Ultra 2
 	"MacBookAir10,1": {2560, 1600, 227}, // MacBook Air 13" M1
+	"iPhone19,7":     {1320, 2868, 460}, // iPhone 18 Pro Max, 6.9"
 	// iPad mini (6th generation)
 	"iPad14,1": {1488, 2266, 326}, "iPad14,2": {1488, 2266, 326},
 }
@@ -72,4 +73,28 @@ func writeIdentity(dir string, dt *dtNode) error {
 			fmt.Sprintf("panel_ppi=%d", p[2]))
 	}
 	return writeFileAtomic(path, []byte(strings.Join(lines, "\n")+"\n"))
+}
+
+// writeIdentityProfile writes a named identity profile over whatever the
+// device tree said: app-only mode presents as the newest Pro Max while its
+// root is built from the phone firmware. App/Settings identity only;
+// hardware attestation is not forged.
+func writeIdentityProfile(root, model string) error {
+	if model != "iPhone19,7" {
+		return fmt.Errorf("unknown identity profile %q", model)
+	}
+	dir := filepath.Join(root, "System/Library/Caches/idroid")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	lines := []string{
+		"machine=iPhone19,7",
+		"board=V64sAP",
+		"target_type=V64",
+		"hostname=iPhone",
+		"panel_width=1320",
+		"panel_height=2868",
+		"panel_ppi=460",
+	}
+	return writeFileAtomic(filepath.Join(dir, identityFile), []byte(strings.Join(lines, "\n")+"\n"))
 }

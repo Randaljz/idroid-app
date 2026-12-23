@@ -262,7 +262,8 @@ public final class SetupActivity extends Activity {
         TextView choose = text(body, getString(R.string.welcome_choose), 13, GREY);
         choose.setPadding(0, dp(4), 0, 0);
         Device current = Device.current(this);
-        for (Device d : Device.listed()) deviceRow(d, d == current);
+        appOnlyRow();
+        for (Device d : Device.listed()) deviceRow(d, !AppOnly.enabled(this) && d == current);
         // What Start leads to and under whose license (each row says how much it downloads).
         text(body, getText(R.string.welcome_note), 13, GREY);
         // Until the switch is made the app is still the device before: Start waits for it, or
@@ -308,6 +309,69 @@ public final class SetupActivity extends Activity {
         body.addView(row, wrap(dp(8)));
     }
 
+    /** The app-only choice, first on the welcome step: hundreds of MB, not the whole firmware. */
+    private void appOnlyRow() {
+        boolean chosen = AppOnly.enabled(this);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(12), dp(16), dp(12));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(CARD);
+        bg.setCornerRadius(dp(12));
+        if (chosen) bg.setStroke(dp(2), GREEN);
+        row.setBackground(bg);
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView name = new TextView(this);
+        name.setText(R.string.welcome_app_only);
+        name.setTextColor(WHITE);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        words.addView(name);
+        TextView detail = new TextView(this);
+        detail.setText(R.string.welcome_app_only_detail);
+        detail.setTextColor(GREY);
+        detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        words.addView(detail);
+        row.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        TextView mark = new TextView(this);
+        mark.setText(chosen ? "✓" : "");
+        mark.setTextColor(GREEN);
+        mark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        mark.setTypeface(Typeface.DEFAULT_BOLD);
+        row.addView(mark);
+        row.setContentDescription(name.getText() + ", " + detail.getText());
+        row.setSelected(chosen);
+        if (!chosen && !switching) row.setOnClickListener(v -> chooseAppOnly());
+        if (switching) row.setAlpha(0.5f);
+        body.addView(row, wrap(dp(8)));
+    }
+
+    /** App-only runs on the phone firmware, read selectively; no 10.8 GB download. */
+    private void chooseAppOnly() {
+        if (DownloadService.running()) {
+            android.widget.Toast.makeText(this, R.string.settings_device_busy, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        AppOnly.set(this, true);
+        if (Device.current(this) != Device.PHONE) {
+            // Switch to the phone first; the marker is already set, so the
+            // guide that follows is the app-only one.
+            switching = true;
+            render();
+            final android.content.Context app = getApplicationContext();
+            new Thread(() -> {
+                Kernel.switchTo(app, Device.PHONE);
+                runOnUiThread(() -> {
+                    switching = false;
+                    if (!isFinishing() && !isDestroyed()) render();
+                });
+            }, "choose app-only").start();
+        } else {
+            render();
+        }
+    }
+
     /**
      * Makes the app the device chosen on the welcome step, as Settings does: the guide goes
      * on for it, or, where its firmware is installed already, the app opens as it. Not while
@@ -319,6 +383,7 @@ public final class SetupActivity extends Activity {
             return;
         }
         if (switching) return;
+        AppOnly.set(this, false);
         switching = true;
         render();  // Start and the rows wait
         final android.content.Context app = getApplicationContext();
@@ -761,6 +826,10 @@ public final class SetupActivity extends Activity {
             item(R.string.firmware_title, getString(R.string.firmware_installed), GREEN);
             return;
         }
+        if (AppOnly.enabled(this)) {
+            appOnlyFirmware();
+            return;
+        }
         next.setEnabled(false);
         String total = Setup.bytes(FirmwareDownload.total(this));
         Device device = Device.current(this);
@@ -845,6 +914,31 @@ public final class SetupActivity extends Activity {
         }
         // Whatever the room: where it is too little, this is what frees it.
         if (started) button(body, getString(R.string.firmware_cancel), v -> cancelDownload());
+    }
+
+    /** App-only preparation: selective range download + fwprep -app-only, status and failure in place. */
+    private void appOnlyFirmware() {
+        next.setEnabled(false);
+        text(body, getString(R.string.app_only_body), 16, WHITE);
+        if (!DownloadService.running() && FirmwareInstall.status.phase == FirmwareInstall.Phase.FAILED)
+            text(body, FirmwareInstall.status.error, 15, RED);
+        if (DownloadService.running() || DownloadService.installing()) {
+            progress = ui.progress(body, dp(20));
+            progressText = text(body, "", 15, WHITE);
+            progressDetail = text(body, "", 14, GREY);
+            updateProgress();
+            button(body, getString(R.string.firmware_pause), v -> DownloadService.pause(this));
+            return;
+        }
+        button(body, getString(R.string.app_only_start), v -> {
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
+            DownloadService.start(this);
+            FirmwareInstall.status.phase = FirmwareInstall.Phase.RUNNING;
+            main.postDelayed(this::render, 100);
+        });
+        text(body, getString(R.string.app_only_hint), 14, GREY);
     }
 
     /**

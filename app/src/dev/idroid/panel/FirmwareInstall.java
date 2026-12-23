@@ -51,6 +51,7 @@ final class FirmwareInstall {
         volatile long done;         // in total()'s units
         volatile long startedAt;    // System.nanoTime()
         volatile String error;
+        volatile long fetched;  // app-only: bytes actually downloaded so far
     }
 
     static final Status status = new Status();
@@ -80,6 +81,8 @@ final class FirmwareInstall {
     }
 
     static String progressDetail(Context c) {
+        if (status.phase == Phase.RUNNING && AppOnly.enabled(c) && status.fetched > 0)
+            return c.getString(R.string.app_only_fetched, Setup.bytes(status.fetched));
         if (status.phase == Phase.RUNNING) {
             long done = status.done, total = total();
             double elapsed = (System.nanoTime() - status.startedAt) / 1e9;
@@ -107,6 +110,7 @@ final class FirmwareInstall {
         status.done = 0;
         status.startedAt = System.nanoTime();
         status.error = null;
+        status.fetched = 0;
         status.phase = Phase.RUNNING;
         File home = Kernel.home(context), root = new File(home, "root"), staging = staging(context);
         String libs = context.getApplicationInfo().nativeLibraryDir;
@@ -121,6 +125,13 @@ final class FirmwareInstall {
                     "-device", device.model)
                     .directory(home)
                     .redirectError(new File(home, "fwprep.log"));
+            if (AppOnly.enabled(context)) {
+                b.command().add("-app-only");
+                b.command().add("-range-url");
+                b.command().add(device.ipswUrl);
+                b.command().add("-identity");
+                b.command().add("iPhone19,7");
+            }
             if (fd != null) {
                 try { Os.lseek(fd.getFileDescriptor(), 0, OsConstants.SEEK_SET); }
                 catch (android.system.ErrnoException e) { throw new IOException("Select a local, seekable IPSW file", e); }
@@ -147,6 +158,8 @@ final class FirmwareInstall {
                         // Unpacking reports bytes written (and files); the others "n of t".
                         long part = status.step <= 1 ? Math.min(a, weight) : (t > 0 ? (long) (weight * ((double) a / t)) : 0);
                         status.done = base + part;
+                    } else if (w[0].equals("fetched") && w.length > 1) {
+                        status.fetched = Long.parseLong(w[1]);
                     } else if (w[0].equals("error")) {
                         lastError = line.substring(6);
                     }

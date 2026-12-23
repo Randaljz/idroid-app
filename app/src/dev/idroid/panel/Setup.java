@@ -35,11 +35,15 @@ final class Setup {
      * download, the images it holds and the files unpacked from them, at the most at once.
      */
     static long storageNeededWhole(Context c) {
+        // App-only downloads selectively, but the extracted root (shared
+        // cache included) still needs room: 12 GB is the honest floor.
+        if (AppOnly.enabled(c)) return 12_000_000_000L;
         return Device.current(c).storageNeeded;
     }
 
     /** From an IPSW already on the phone: the same, less the download, which is read in place. */
     static long storageNeededLocal(Context c) {
+        if (AppOnly.enabled(c)) return storageNeededWhole(c);
         return storageNeededWhole(c) - FirmwareDownload.total(c);
     }
 

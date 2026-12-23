@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"fmt"
 	"os"
@@ -145,6 +146,13 @@ func openLocal(source *os.File, fw firmwareSet, img func(string) string, treePat
 	if err != nil {
 		return nil, err
 	}
+	return openArchive(archive, img, treePath)
+}
+
+// openArchive reads an IPSW's members in place from any ReaderAt: a local
+// file, or the whole IPSW on Apple's CDN through HTTP Range requests, so
+// only the AEA segments extraction touches are downloaded (app-only).
+func openArchive(archive *localIPSW, img func(string) string, treePath string) (func(string) (*image, error), error) {
 	tree, err := archive.tree()
 	if err != nil {
 		return nil, err
@@ -184,6 +192,8 @@ func install(args []string) error {
 	appOnly := fl.Bool("app-only", false, "extract only the System subtrees one app needs (docs/APP-ONLY.md)")
 	allowlistFile := fl.String("allowlist", "", "app-only allowlist file (default: built-in set)")
 	keepDaemons := fl.String("keep-daemons", "", "app-only: extra launchd labels to keep, comma-separated")
+	rangeURL := fl.String("range-url", "", "read the IPSW at this URL through HTTP Range requests, downloading only touched segments")
+	identity := fl.String("identity", "", "identity profile to write (iPhone19,7: iPhone 18 Pro Max)")
 	fl.Parse(args)
 	if *firmware == "" || *root == "" || *ikernel == "" {
 		usage()
@@ -210,9 +220,32 @@ func install(args []string) error {
 	}
 	img := func(name string) string { return filepath.Join(*firmware, name) }
 	open := func(name string) (*image, error) { return openImage(img(name)) }
+	var rangeReader *httpRangeReaderAt
 	// Where the registry step reads the device tree, which an OTA is unpacked with.
 	treePath := img(fw.deviceTree)
-	if *local {
+	if *rangeURL != "" {
+		treePath += ".range"
+		defer os.Remove(treePath)
+		if err := os.MkdirAll(*firmware, 0700); err != nil {
+			return err
+		}
+		var err error
+		rangeReader, err = newHTTPRangeReaderAt(context.Background(), *rangeURL, nil)
+		if err != nil {
+			return fmt.Errorf("range IPSW: %w", err)
+		}
+		if rangeReader.Size() != fw.ipswSize {
+			return fmt.Errorf("range IPSW size %d, expected %d", rangeReader.Size(), fw.ipswSize)
+		}
+		archive, err := parseLocalIPSW(rangeReader, rangeReader.Size(), fw.members())
+		if err != nil {
+			return fmt.Errorf("range IPSW: %w", err)
+		}
+		if open, err = openArchive(archive, img, treePath); err != nil {
+			return err
+		}
+		fmt.Printf("fetched %d\n", rangeReader.FetchedBytes())
+	} else if *local {
 		treePath += ".local"
 		defer os.Remove(treePath)
 		var err error
@@ -251,6 +284,9 @@ func install(args []string) error {
 	var current string
 	var started time.Time
 	step := func(name string) {
+		if rangeReader != nil {
+			fmt.Printf("fetched %d\n", rangeReader.FetchedBytes())
+		}
 		if current != "" {
 			fmt.Fprintf(os.Stderr, "fwprep: %s took %s\n", current, time.Since(started).Round(time.Millisecond))
 		}
@@ -383,6 +419,11 @@ func install(args []string) error {
 			return err
 		}
 	}
+	if *identity != "" {
+		if err := writeIdentityProfile(*root, *identity); err != nil {
+			return err
+		}
+	}
 
 	// What scripts/demo.sh marks a root it installed with.
 	for _, f := range []string{".system-volume", "private/var/.data-volume"} {
@@ -390,7 +431,7 @@ func install(args []string) error {
 			return err
 		}
 	}
-	if !*keep && !*local {
+	if !*keep && !*local && *rangeURL == "" {
 		for _, name := range []string{fw.systemImage, fw.cryptexImage, fw.appCryptexImage, fw.ota} {
 			if name == "" {
 				continue

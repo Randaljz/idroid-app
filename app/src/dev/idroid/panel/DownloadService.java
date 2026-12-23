@@ -134,6 +134,10 @@ public final class DownloadService extends Service {
                 } else if (local != null) {
                     installing = new FirmwareInstall(this, local);
                     if (!cancelled && !Kernel.hasFirmware(this)) installing.run();
+                } else if (AppOnly.enabled(this)) {
+                    // Selective range download inside fwprep; no whole-firmware download.
+                    installing = new FirmwareInstall(this);
+                    if (!cancelled && !Kernel.hasFirmware(this)) installing.run();
                 } else {
                     if (!FirmwareDownload.downloaded(this)) d.run();
                     else FirmwareDownload.status.phase = FirmwareDownload.Phase.DONE;

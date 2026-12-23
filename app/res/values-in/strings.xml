@@ -20,6 +20,12 @@
     <string name="welcome_start">Mulai</string>
     <string name="welcome_choose">Pilih sistem yang ingin dijalankan. Sistem lainnya dapat ditambahkan nanti di Pengaturan.</string>
     <string name="welcome_download">Unduhan %1$s</string>
+    <string name="welcome_app_only">App-only ratusan MB</string>
+    <string name="welcome_app_only_detail">iPhone 18 Pro Max · unduhan selektif, lalu instal IPA dari file lokal</string>
+    <string name="app_only_body">Persiapan app-only hanya mengunduh bagian yang dibutuhkan satu aplikasi, langsung dari server Apple, dan menyiapkan sistem minimal yang terbaca sebagai iPhone 18 Pro Max. Tanpa unduhan firmware 10,8 GB. Sesudahnya, instal IPA dari Pengaturan, Aplikasi.</string>
+    <string name="app_only_start">Siapkan app-only</string>
+    <string name="app_only_hint">Biarkan aplikasi terbuka dan pakai Wi-Fi. Bila persiapan gagal, sebabnya tampil di sini; tidak ada unduhan utuh.</string>
+    <string name="app_only_fetched">Sudah terunduh: %1$s</string>
     <string name="welcome_installed">terinstal</string>
 
     <string name="device_title">Perangkat ini</string>

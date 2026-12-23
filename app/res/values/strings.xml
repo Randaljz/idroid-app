@@ -19,6 +19,12 @@
     <string name="welcome_start">Start</string>
     <string name="welcome_choose">Choose what to run. The others can be added later, in Settings.</string>
     <string name="welcome_download">%1$s to download</string>
+    <string name="welcome_app_only">App-only, hundreds of MB</string>
+    <string name="welcome_app_only_detail">iPhone 18 Pro Max · selective download, then install an IPA from local files</string>
+    <string name="app_only_body">App-only preparation downloads only the parts one app needs, straight from Apple\'s servers, and prepares a minimal system presenting as iPhone 18 Pro Max. No 10.8 GB firmware download. Afterwards, install an IPA from Settings, Apps.</string>
+    <string name="app_only_start">Prepare app-only</string>
+    <string name="app_only_hint">Keep the app open and on Wi-Fi. If preparation fails, the reason is shown here; nothing is downloaded whole.</string>
+    <string name="app_only_fetched">Downloaded so far: %1$s</string>
     <string name="welcome_installed">installed</string>
 
     <string name="device_title">This device</string>
