@@ -69,7 +69,7 @@ func TestPruneLaunchdDocAppOnly(t *testing.T) {
 		},
 		"AppExtensions": map[string]any{"x": job("com.apple.widget")},
 	}
-	removed := pruneLaunchdDocAppOnly(doc, []string{"com.example.extra"})
+	removed := pruneLaunchdDocAppOnly(doc, []string{"com.example.extra"}, false)
 	lds := doc["LaunchDaemons"].(map[string]any)
 	if len(lds) != 3 {
 		t.Fatalf("kept %d jobs, want 3: %v", len(lds), lds)

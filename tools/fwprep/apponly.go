@@ -118,11 +118,11 @@ func appOnlyKeepLabels(extra []string) map[string]bool {
 }
 
 // pruneLaunchdDocAppOnly deletes every LaunchDaemons job whose label is not
-// kept, and all AppExtensions. Unlike pruneLaunchdDocWith (which only
+// kept, and (unless keepAppExt) all AppExtensions. Unlike pruneLaunchdDocWith (which only
 // disables a known list and defers the rest), app-only removes the rest:
 // their binaries are not extracted either, so a job left behind would only
 // crash-loop. Returns how many jobs were removed.
-func pruneLaunchdDocAppOnly(doc map[string]any, extra []string) int {
+func pruneLaunchdDocAppOnly(doc map[string]any, extra []string, keepAppExt bool) int {
 	keep := appOnlyKeepLabels(extra)
 	removed := 0
 	if lds, ok := doc["LaunchDaemons"].(map[string]any); ok {
@@ -138,7 +138,7 @@ func pruneLaunchdDocAppOnly(doc map[string]any, extra []string) int {
 			}
 		}
 	}
-	if appex, ok := doc["AppExtensions"].(map[string]any); ok {
+	if appex, ok := doc["AppExtensions"].(map[string]any); ok && !keepAppExt {
 		removed += len(appex)
 		doc["AppExtensions"] = map[string]any{}
 	}
@@ -149,7 +149,7 @@ func pruneLaunchdDocAppOnly(doc map[string]any, extra []string) int {
 // only core + extra daemons. It runs after prepareData's ordinary prune;
 // a later ordinary prune from launchd.plist.orig would undo it, so the
 // marker file records that this root is app-only for that integration.
-func pruneLaunchdCacheAppOnly(root string, extra []string) error {
+func pruneLaunchdCacheAppOnly(root string, extra []string, keepAppExt bool) error {
 	xpcDir := filepath.Join(root, "System/Library/xpc")
 	cachePath := filepath.Join(xpcDir, "launchd.plist")
 	raw, err := os.ReadFile(cachePath)
@@ -160,7 +160,7 @@ func pruneLaunchdCacheAppOnly(root string, extra []string) error {
 	if _, err := plist.Unmarshal(raw, &doc); err != nil {
 		return fmt.Errorf("app-only launchd: unmarshal: %w", err)
 	}
-	removed := pruneLaunchdDocAppOnly(doc, extra)
+	removed := pruneLaunchdDocAppOnly(doc, extra, keepAppExt)
 	out, err := plist.Marshal(doc, plist.BinaryFormat)
 	if err != nil {
 		return fmt.Errorf("app-only launchd: marshal: %w", err)
@@ -169,6 +169,10 @@ func pruneLaunchdCacheAppOnly(root string, extra []string) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "fwprep: app-only launchd: removed %d jobs\n", removed)
+	marker := strings.Join(extra, ",") + "\n"
+	if keepAppExt {
+		marker += "keep-appextensions\n"
+	}
 	return os.WriteFile(filepath.Join(xpcDir, ".launchd.apponly"),
-		[]byte(strings.Join(extra, ",")+"\n"), 0o644)
+		[]byte(marker), 0o644)
 }

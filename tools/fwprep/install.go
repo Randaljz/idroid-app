@@ -192,6 +192,8 @@ func install(args []string) error {
 	appOnly := fl.Bool("app-only", false, "extract only the System subtrees one app needs (docs/APP-ONLY.md)")
 	allowlistFile := fl.String("allowlist", "", "app-only allowlist file (default: built-in set)")
 	keepDaemons := fl.String("keep-daemons", "", "app-only: extra launchd labels to keep, comma-separated")
+	keepAppCryptex := fl.Bool("keep-app-cryptex", false, "app-only: also extract the App cryptex (culprit bisect)")
+	keepAppExtensions := fl.Bool("keep-appextensions", false, "app-only: keep launchd AppExtensions (culprit bisect)")
 	rangeURL := fl.String("range-url", "", "read the IPSW at this URL through HTTP Range requests, downloading only touched segments")
 	identity := fl.String("identity", "", "identity profile to write (iPhone19,7: iPhone 18 Pro Max)")
 	traceReport := fl.String("trace-report", "", "write ina-trace/1 debug JSON here (docs/TRACE-FORMAT.md)")
@@ -386,7 +388,7 @@ func install(args []string) error {
 				}
 			}
 		}
-		if fw.appCryptexImage != "" && !*appOnly {
+		if fw.appCryptexImage != "" && (!*appOnly || *keepAppCryptex) {
 			im, err = open(fw.appCryptexImage)
 			if err != nil {
 				return err
@@ -446,7 +448,7 @@ func install(args []string) error {
 	}
 
 	if *appOnly {
-		if err := pruneLaunchdCacheAppOnly(*root, extraDaemons); err != nil {
+		if err := pruneLaunchdCacheAppOnly(*root, extraDaemons, *keepAppExtensions); err != nil {
 			return err
 		}
 	}

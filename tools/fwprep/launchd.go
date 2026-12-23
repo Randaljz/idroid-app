@@ -1156,10 +1156,17 @@ func jobCmd(args []string) (result error) {
 	// rebuilt the cache from .orig, so re-apply the app-only prune last.
 	if marker, err := os.ReadFile(filepath.Join(*root, "System/Library/xpc/.launchd.apponly")); err == nil {
 		var extra []string
-		if s := strings.TrimSpace(string(marker)); s != "" {
-			extra = strings.Split(s, ",")
+		keepAppExt := false
+		lines := strings.Split(string(marker), "\n")
+		if len(lines) > 0 && strings.TrimSpace(lines[0]) != "" {
+			extra = strings.Split(strings.TrimSpace(lines[0]), ",")
 		}
-		if err := pruneLaunchdCacheAppOnly(*root, extra); err != nil {
+		for _, line := range lines[1:] {
+			if strings.TrimSpace(line) == "keep-appextensions" {
+				keepAppExt = true
+			}
+		}
+		if err := pruneLaunchdCacheAppOnly(*root, extra, keepAppExt); err != nil {
 			return err
 		}
 	}
