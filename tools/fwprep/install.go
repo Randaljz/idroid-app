@@ -181,6 +181,9 @@ func install(args []string) error {
 	socket := fl.String("local-ipsw-socket", "", "private Unix socket for IPSW descriptor")
 	keep := fl.Bool("keep", false, "keep the images afterwards")
 	device := fl.String("device", phoneDevice, "the device the firmware is for")
+	appOnly := fl.Bool("app-only", false, "extract only the System subtrees one app needs (docs/APP-ONLY.md)")
+	allowlistFile := fl.String("allowlist", "", "app-only allowlist file (default: built-in set)")
+	keepDaemons := fl.String("keep-daemons", "", "app-only: extra launchd labels to keep, comma-separated")
 	fl.Parse(args)
 	if *firmware == "" || *root == "" || *ikernel == "" {
 		usage()
@@ -188,6 +191,22 @@ func install(args []string) error {
 	fw, ok := firmwares[*device]
 	if !ok {
 		return fmt.Errorf("no firmware known for %s", *device)
+	}
+	allow := appOnlyDefaultAllowlist
+	if *allowlistFile != "" {
+		f, err := os.Open(*allowlistFile)
+		if err != nil {
+			return err
+		}
+		allow, err = parseAllowlist(f)
+		f.Close()
+		if err != nil {
+			return err
+		}
+	}
+	var extraDaemons []string
+	if *keepDaemons != "" {
+		extraDaemons = strings.Split(*keepDaemons, ",")
 	}
 	img := func(name string) string { return filepath.Join(*firmware, name) }
 	open := func(name string) (*image, error) { return openImage(img(name)) }
@@ -256,7 +275,11 @@ func install(args []string) error {
 	if fw.ota != "" {
 		err = extractOTA(im, fw.deviceTree, treePath, *root, otaInstallOptions(*root), progressBytes)
 	} else {
-		err = extract(im, "", *root, installOptions(*root, true, systemCache), progressBytes)
+		opts := installOptions(*root, true, systemCache)
+		if *appOnly {
+			opts.filter = appOnlyEntries(opts.filter, allow)
+		}
+		err = extract(im, "", *root, opts, progressBytes)
 	}
 	im.Close()
 	if err != nil {
@@ -296,7 +319,7 @@ func install(args []string) error {
 				}
 			}
 		}
-		if fw.appCryptexImage != "" {
+		if fw.appCryptexImage != "" && !*appOnly {
 			im, err = open(fw.appCryptexImage)
 			if err != nil {
 				return err
@@ -352,6 +375,12 @@ func install(args []string) error {
 	} else {
 		if err := prepareData(*root, *ikernel, false, "no"); err != nil {
 			return fmt.Errorf("data volume: %w", err)
+		}
+	}
+
+	if *appOnly {
+		if err := pruneLaunchdCacheAppOnly(*root, extraDaemons); err != nil {
+			return err
 		}
 	}
 

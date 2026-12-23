@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# App-only milestone build (docs/APP-ONLY.md): the Android arm64 APK with
+# ikernel + fwprep only, on one Linux runner. No GPU path and no guest
+# parts (those need a Mac, see apk.yml); the app draws on the CPU where
+# that is chosen. The APK is kept as the run's artifact.
+name: Build APK (app-only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [app-only]
+    paths:
+      - 'tools/fwprep/**'
+      - 'kernel/**'
+      - 'app/**'
+      - 'scripts/build*.sh'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: 29.0.14206865
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Toolchains (NDK, Android platform, ninja)
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+          [ -d "$NDK" ] || yes | "$SDKMANAGER" "ndk;$NDK_VERSION" >/dev/null
+          test -d "$NDK"
+          echo "ANDROID_NDK=$NDK" >> "$GITHUB_ENV"
+          JAR="$ANDROID_HOME/platforms/android-37.0/android.jar"
+          [ -f "$JAR" ] || yes | "$SDKMANAGER" "platforms;android-37.0" >/dev/null
+          test -f "$JAR"
+          command -v ninja >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ninja-build; }
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/fwprep/go.mod
+          cache-dependency-path: tools/fwprep/go.sum
+
+      - name: fwprep app-only tests
+        working-directory: tools/fwprep
+        run: ./with-apfs.sh test -run 'TestHTTPRangeReaderAt|TestSectionReaderAt|TestParseAllowlist|TestAppOnlyEntries|TestPruneLaunchdDocAppOnly' -v .
+
+      - name: ikernel (Android arm64)
+        run: scripts/build.sh
+
+      - name: APK
+        run: |
+          scripts/build-apk.sh | tee build/apk.log
+          unzip -l build/apk/idroid.apk > build/apk-contents.txt
+          for lib in libikernel.so libfwprep.so; do
+            grep -q "lib/arm64-v8a/$lib\$" build/apk-contents.txt ||
+              { echo "::error::APK has no lib/arm64-v8a/$lib"; exit 1; }
+          done
+          mkdir -p out
+          cp build/apk/idroid.apk out/idroid-app-only.apk
+          (cd out && sha256sum idroid-app-only.apk | tee idroid-app-only.apk.sha256)
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: idroid-app-only-apk
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
