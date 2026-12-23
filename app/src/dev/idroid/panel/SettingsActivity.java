@@ -1237,9 +1237,6 @@ public final class SettingsActivity extends Activity {
                         R.drawable.ic_ui_home_hardware, blue);
             }
             if (ios) {
-                indexSetting(R.string.settings_background_audio,
-                        "background audio music playback media controls lock screen 后台 听歌 音乐 播放 锁屏", Page.HARDWARE,
-                        R.drawable.ic_ui_home_hardware, blue);
                 indexSetting(R.string.settings_privilege,
                         "privilege shizuku root adb 权限 提权", Page.HARDWARE,
                         R.drawable.ic_ui_home_hardware, blue);
@@ -1784,6 +1781,8 @@ public final class SettingsActivity extends Activity {
                 v -> InstallActivity.pick(this));
         row(g, getString(R.string.ipa_history), getString(R.string.ipa_history_detail),
                 v -> { Installer.recover(this); InstallHistory.show(this); });
+        row(g, getString(R.string.ipa_installed), getString(R.string.ipa_installed_detail),
+                v -> InstalledApps.show(this));
         row(g, getString(R.string.share_install), getString(current == Device.PAD ? R.string.share_detail_pad : R.string.share_detail),
                 v -> Installer.manageHelper(this, current));
         if (current == Device.PHONE)
@@ -1795,9 +1794,10 @@ public final class SettingsActivity extends Activity {
     private void hardware() {
         title.setText(R.string.settings_cat_hardware);
         Device current = Device.current(this);
-        android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
-        LinearLayout g = current.ios() ? group(null) : null;
+        LinearLayout g;
         if (current == Device.PHONE) {
+            g = group(null);
+            android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
             ui.switchRow(g, getString(R.string.settings_camera), getString(R.string.settings_camera_detail),
                     prefs.getBoolean(CameraLink.ENABLED, true),
                     (button, checked) -> prefs.edit().putBoolean(CameraLink.ENABLED, checked).apply());
@@ -1820,18 +1820,10 @@ public final class SettingsActivity extends Activity {
                             : R.string.settings_audio_effects_off), on,
                     (button, checked) -> {
                         prefs.edit().putBoolean(MainActivity.AUDIO_EFFECTS, checked).apply();
-                        BackgroundService.audioSettingsChanged();
                         button.post(this::render);
                     });
         }
-        if (current.ios()) {
-            ui.switchRow(g, getString(R.string.settings_background_audio),
-                    getString(R.string.settings_background_audio_detail),
-                    prefs.getBoolean(BackgroundService.BACKGROUND_AUDIO, false),
-                    (button, checked) -> {
-                        prefs.edit().putBoolean(BackgroundService.BACKGROUND_AUDIO, checked).apply();
-                        BackgroundService.audioSettingsChanged();
-                    });
+        if (Device.current(this).ios()) {
             LinearLayout priv = group(null);
             ui.row(priv, getString(R.string.settings_privilege), privilegeStatusText(),
                     R.string.settings_privilege_help, v -> choosePrivilegeMode());
