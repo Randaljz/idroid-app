@@ -259,7 +259,7 @@ func install(args []string) error {
 		if open, err = openArchive(archive, img, treePath); err != nil {
 			return err
 		}
-		fmt.Printf("fetched %d\n", rangeReader.FetchedBytes())
+		fmt.Printf("fetched %d unique %d\n", rangeReader.FetchedBytes(), rangeReader.UniqueBytes())
 	} else if *local {
 		treePath += ".local"
 		defer os.Remove(treePath)
@@ -300,7 +300,7 @@ func install(args []string) error {
 	var started time.Time
 	step := func(name string) {
 		if rangeReader != nil {
-			fmt.Printf("fetched %d\n", rangeReader.FetchedBytes())
+			fmt.Printf("fetched %d unique %d\n", rangeReader.FetchedBytes(), rangeReader.UniqueBytes())
 		}
 		if current != "" {
 			fmt.Fprintf(os.Stderr, "fwprep: %s took %s\n", current, time.Since(started).Round(time.Millisecond))

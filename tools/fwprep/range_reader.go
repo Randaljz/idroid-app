@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,14 +28,23 @@ const (
 
 // httpRangeReaderAt is a read-only, concurrency-safe io.ReaderAt over one
 // HTTP resource that answers Range requests with 206.
+type blockCall struct {
+	done chan struct{}
+	b    []byte
+	err  error
+}
+
 type httpRangeReaderAt struct {
 	url    string
 	client *http.Client
 	size   int64
 
-	mu     sync.Mutex
-	blocks map[int64][]byte
-	order  []int64 // block indexes, oldest first
+	mu       sync.Mutex
+	blocks   map[int64][]byte
+	order    []int64 // block indexes, oldest first
+	inflight map[int64]*blockCall
+	seen     map[int64]int64 // every block ever fetched: unique-byte accounting
+	maxBlocks int
 
 	fetched atomic.Int64 // bytes actually downloaded, for accounting/tests
 }
@@ -47,7 +57,14 @@ func newHTTPRangeReaderAt(ctx context.Context, url string, client *http.Client) 
 	if client == nil {
 		client = http.DefaultClient
 	}
-	r := &httpRangeReaderAt{url: url, client: client, blocks: map[int64][]byte{}}
+	maxBlocks := rangeCacheBlocks
+	if v := os.Getenv("IDROID_RANGE_CACHE_BLOCKS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			maxBlocks = n
+		}
+	}
+	r := &httpRangeReaderAt{url: url, client: client, blocks: map[int64][]byte{},
+		inflight: map[int64]*blockCall{}, seen: map[int64]int64{}, maxBlocks: maxBlocks}
 	_, total, err := r.fetch(ctx, 0, 0)
 	if err != nil {
 		return nil, err
@@ -65,11 +82,23 @@ func (r *httpRangeReaderAt) FetchedBytes() int64 { return r.fetched.Load() }
 func (r *httpRangeReaderAt) Blocks() map[int64]int64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := make(map[int64]int64, len(r.blocks))
-	for idx, b := range r.blocks {
-		out[idx] = int64(len(b))
+	out := make(map[int64]int64, len(r.seen))
+	for idx, size := range r.seen {
+		out[idx] = size
 	}
 	return out
+}
+
+// UniqueBytes is bytes covered by distinct blocks ever fetched: the true
+// selective-download size, without eviction refetches double-counted.
+func (r *httpRangeReaderAt) UniqueBytes() int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var total int64
+	for _, size := range r.seen {
+		total += size
+	}
+	return total
 }
 
 // fetch downloads bytes [start, end] inclusive and returns them with the
@@ -132,27 +161,34 @@ func (r *httpRangeReaderAt) block(ctx context.Context, idx int64) ([]byte, error
 		r.mu.Unlock()
 		return b, nil
 	}
+	if call, ok := r.inflight[idx]; ok { // singleflight: share one download
+		r.mu.Unlock()
+		<-call.done
+		return call.b, call.err
+	}
+	call := &blockCall{done: make(chan struct{})}
+	r.inflight[idx] = call
 	r.mu.Unlock()
 
 	start := idx * rangeBlockSize
 	end := min(start+rangeBlockSize, r.size) - 1
 	b, _, err := r.fetch(ctx, start, end)
-	if err != nil {
-		return nil, err
-	}
 
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if old, ok := r.blocks[idx]; ok { // another goroutine fetched it too
-		return old, nil
+	if err == nil {
+		r.seen[idx] = int64(len(b))
+		r.blocks[idx] = b
+		r.order = append(r.order, idx)
+		for len(r.order) > r.maxBlocks {
+			delete(r.blocks, r.order[0])
+			r.order = r.order[1:]
+		}
 	}
-	r.blocks[idx] = b
-	r.order = append(r.order, idx)
-	for len(r.order) > rangeCacheBlocks {
-		delete(r.blocks, r.order[0])
-		r.order = r.order[1:]
-	}
-	return b, nil
+	delete(r.inflight, idx)
+	call.b, call.err = b, err
+	close(call.done)
+	r.mu.Unlock()
+	return b, err
 }
 
 // ReadAt implements io.ReaderAt. It has no context of its own (the AEA/APFS
